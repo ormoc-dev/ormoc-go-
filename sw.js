@@ -231,13 +231,33 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
-  // Never cache env files (always network).
-  if (url.pathname.endsWith('/.env') || url.pathname.endsWith('/.env.production')) {
+  // Never cache env files or the Facebook feed (always network).
+  if (
+    url.pathname.endsWith('/.env')
+    || url.pathname.endsWith('/.env.production')
+    || url.pathname.includes('/api/facebook-posts')
+  ) {
     event.respondWith(fetch(req));
     return;
   }
 
-  // Static assets: cache-first (works offline after first install/visit).
+  // JS and CSS: network-first so an update is not stuck behind an old shell.
+  if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      try {
+        const fresh = await fetch(req);
+        if (fresh && fresh.ok) cache.put(req, fresh.clone());
+        return fresh;
+      } catch (_) {
+        const cached = await cache.match(req);
+        return cached || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // Other static assets: cache-first (works offline after first install/visit).
   if (isStaticAsset(url)) {
     event.respondWith((async () => {
       const cached = await caches.match(req);

@@ -699,7 +699,7 @@ function renderRoutesPanel() {
                 decoding="async"
               />
               <div class="routes-idle-copy-wrap">
-                <p class="routes-idle-title">Asa ka padong bai?</p>
+                <p class="routes-idle-title">Asa ka padong?</p>
                 <p class="routes-idle-copy">Pilia ang destinasyon aron itandi ang oras sa biyahe.</p>
               </div>
             </div>
@@ -830,103 +830,9 @@ function renderPlaceholderPanel(id, title, copy) {
 
 const COMMUNITY_FILTERS = [
   { id: 'all', label: 'All' },
-  { id: 'alert', label: 'Alerts' },
+  { id: 'update', label: 'Updates' },
   { id: 'event', label: 'Events' },
-  { id: 'tip', label: 'Tips' },
   { id: 'jobs', label: 'Jobs' },
-];
-
-const COMMUNITY_POSTS = [
-  {
-    id: 'p1',
-    type: 'alert',
-    title: 'Real St. lane closure',
-    body: 'One lane closed near SM Center for drainage work until Friday, 6 PM. Expect slow traffic after 4 PM.',
-    author: 'City Works',
-    when: '2h ago',
-    place: 'Real Street',
-    image: 'public/assets/images/ormoc/11-real-st.jpg',
-  },
-  {
-    id: 'p2',
-    type: 'event',
-    title: 'Saturday night market',
-    body: 'Love Local night market is on this weekend—food stalls, crafts, and live music by the plaza.',
-    author: 'Ormoc Tourism',
-    when: '5h ago',
-    place: 'City Plaza',
-    image: 'public/assets/images/ormoc/1000011171.jpg',
-  },
-  {
-    id: 'p3',
-    type: 'tip',
-    title: 'Lake Danao tip',
-    body: 'Go early for cooler weather. Bring your own food—floating cottages fill up fast on Sundays.',
-    author: 'Mae R.',
-    when: 'Yesterday',
-    place: 'Lake Danao',
-    image: 'public/assets/images/ormoc/lake-danao/01-lake-danao.jpg',
-  },
-  {
-    id: 'p4',
-    type: 'alert',
-    title: 'Heavy rain advisory',
-    body: 'Scattered thunderstorms expected tonight through tomorrow morning. Avoid low-lying roads near the riverbank.',
-    author: 'City Disaster Desk',
-    when: 'Yesterday',
-    place: 'Citywide',
-    image: 'public/assets/images/ormoc/05-ormoc-bay.jpg',
-  },
-  {
-    id: 'p5',
-    type: 'tip',
-    title: 'Where to park near Robinsons',
-    body: 'Basement fills by noon on Saturdays. Street parking on Doña Feliza is tighter after 11 AM.',
-    author: 'Jun P.',
-    when: '2d ago',
-    place: 'Robinsons Ormoc',
-    image: 'public/assets/images/ormoc/07-aviles-st.jpg',
-  },
-  {
-    id: 'p6',
-    type: 'event',
-    title: 'Barangay clean-up drive',
-    body: 'Volunteers meet at 6 AM Sunday near the barangay hall. Gloves and sacks provided.',
-    author: 'Brgy. District 8',
-    when: '3d ago',
-    place: 'District 8',
-    image: 'public/assets/images/ormoc/1000011172.jpg',
-  },
-  {
-    id: 'p7',
-    type: 'tip',
-    title: 'Ferry tickets tip',
-    body: 'Tickets sell out on long weekends. Arrive early or book the day before if you can.',
-    author: 'Port Desk',
-    when: '3d ago',
-    place: 'Ormoc Port',
-    image: 'public/assets/images/ormoc/06-ormoc-philippines.jpg',
-  },
-  {
-    id: 'p8',
-    type: 'event',
-    title: "Heaven's Peak sunrise hike",
-    body: 'Guided sunrise walk this Saturday. Meet at the trailhead by 4:30 AM — bring a light jacket.',
-    author: 'Trail Crew',
-    when: '4d ago',
-    place: "Heaven's Peak",
-    image: 'public/assets/images/ormoc/heavens-peak/01-mountain-overlook.jpg',
-  },
-  {
-    id: 'p9',
-    type: 'alert',
-    title: 'Power interruption notice',
-    body: 'Scheduled maintenance Saturday 1–4 AM along Lopez Jaena. Prepare chargers and lamps ahead of time.',
-    author: 'Local Utility',
-    when: '5d ago',
-    place: 'Lopez Jaena',
-    image: 'public/assets/images/ormoc/08-lopez-jaena.jpg',
-  },
 ];
 
 const COMMUNITY_JOBS = [
@@ -993,36 +899,202 @@ function communityAuthorInitials(name) {
   return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase();
 }
 
+function formatPostWhen(value) {
+  const text = String(value || '').trim();
+  const time = Date.parse(text);
+  if (!Number.isFinite(time)) return text;
+  const minutes = Math.round((Date.now() - time) / 60000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days}d ago`;
+  return new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function mediaKey(url) {
+  const path = String(url || '').split('?')[0];
+  return path.split('/').pop() || path;
+}
+
+function postImageList(post) {
+  const images = Array.isArray(post.images) ? post.images.filter(Boolean) : [];
+  const posters = [
+    ...(Array.isArray(post.videos) ? post.videos : []),
+    ...(Array.isArray(post.shared?.videos) ? post.shared.videos : []),
+  ].map((video) => mediaKey(video?.poster)).filter(Boolean);
+  const photos = (images.length ? images : (post.image ? [post.image] : []))
+    .filter((src) => !posters.includes(mediaKey(src)));
+  return photos;
+}
+
+function renderPostGallery(images) {
+  if (!images.length) return '';
+  const layout = images.length >= 6 ? 'many' : String(images.length);
+  const photos = images.map((src) => `
+    <img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+  `).join('');
+  return `<div class="fb-grid is-${layout}">${photos}</div>`;
+}
+
+function formatDuration(ms) {
+  const total = Math.round(Number(ms) / 1000);
+  if (!total) return '';
+  const minutes = Math.floor(total / 60);
+  const seconds = String(total % 60).padStart(2, '0');
+  return `${minutes}:${seconds}`;
+}
+
+function renderVideoCard(video) {
+  if (!video || (!video.poster && !video.url && !video.src)) return '';
+  const portrait = !video.width || !video.height || Number(video.height) >= Number(video.width);
+  const duration = formatDuration(video.duration);
+  const poster = video.poster
+    ? `<img src="${escapeHtml(video.poster)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+    : '';
+  const inner = `
+    ${poster}
+    <span class="fb-play" aria-hidden="true"></span>
+    ${duration ? `<span class="fb-duration">${duration}</span>` : ''}
+  `;
+  const className = `fb-video${portrait ? ' is-portrait' : ''}`;
+  if (video.src) {
+    return `<button type="button" class="${className}" data-video-play data-video-src="${escapeHtml(video.src)}" data-video-watch="${escapeHtml(video.url || '')}" aria-label="Play video">${inner}</button>`;
+  }
+  if (video.url) {
+    return `<a class="${className}" href="${escapeHtml(video.url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
+  }
+  return `<div class="${className}">${inner}</div>`;
+}
+
+function renderSharedPost(shared) {
+  if (!shared || typeof shared !== 'object') return '';
+  const avatar = shared.avatar
+    ? `<img class="fb-share-avatar" src="${escapeHtml(shared.avatar)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+    : `<span class="fb-share-avatar fb-avatar--fallback" aria-hidden="true">${escapeHtml(communityAuthorInitials(shared.author))}</span>`;
+  const videos = (Array.isArray(shared.videos) ? shared.videos : []).map(renderVideoCard).join('');
+  const images = renderPostGallery(Array.isArray(shared.images) ? shared.images : []);
+  if (!shared.author && !shared.text && !videos && !images) return '';
+  return `
+    <section class="fb-share">
+      <header class="fb-share-head">
+        ${avatar}
+        <div class="fb-head-copy">
+          <p class="fb-share-name">${escapeHtml(shared.author || 'Facebook')}</p>
+          ${shared.time ? `<p class="fb-time">${escapeHtml(formatPostWhen(shared.time))}</p>` : ''}
+        </div>
+      </header>
+      ${shared.text ? `<p class="fb-share-text">${escapeHtml(shared.text)}</p>` : ''}
+      ${videos}
+      ${images}
+    </section>
+  `;
+}
+
+function renderPostStats(post) {
+  const likes = Number(post.likes) || 0;
+  const comments = Number(post.comments) || 0;
+  const shares = Number(post.shares) || 0;
+  if (!likes && !comments && !shares) return '';
+  const trailing = [
+    comments ? `${comments} comment${comments === 1 ? '' : 's'}` : '',
+    shares ? `${shares} share${shares === 1 ? '' : 's'}` : '',
+  ].filter(Boolean).join(' · ');
+  return `
+    <div class="fb-stats">
+      <span>${likes ? `👍 ${likes}` : ''}</span>
+      <span>${escapeHtml(trailing)}</span>
+    </div>
+  `;
+}
+
+function clipCaption(text, limit = 4) {
+  const source = String(text || '').replace(/\r\n/g, '\n').trim();
+  if (!source) return { preview: '', full: '', clipped: false };
+  const visible = (value) => value.replace(/[\uFE0F\u200D\u200B]/g, '').trim();
+  let count = 0;
+  let end = 0;
+  let i = 0;
+  while (i < source.length && count < limit) {
+    const char = source[i];
+    const next = source[i + 1] || '';
+    const isBang = /[!?…‼]/.test(char);
+    const isDot = char === '.' && (next === '' || /\s/.test(next)) && !/[0-9]/.test(source[i - 1] || '');
+    const isBreak = char === '\n';
+    if (!isBang && !isDot && !isBreak) {
+      i += 1;
+      continue;
+    }
+    let nextIndex = i + 1;
+    while (/[\uFE0F\u200D]/.test(source[nextIndex] || '')) nextIndex += 1;
+    if (isBreak) {
+      while (source[nextIndex] === '\n') nextIndex += 1;
+    }
+    const piece = visible(source.slice(end, nextIndex));
+    end = nextIndex;
+    i = nextIndex;
+    if (!piece) continue;
+    count += 1;
+  }
+  if (count < limit) end = source.length;
+  const preview = source.slice(0, end).trim();
+  return { preview, full: source, clipped: preview.length < source.length };
+}
+
+function communityCaption(post) {
+  const title = String(post.title || '').trim();
+  const body = String(post.body || '').trim();
+  if (!title || body === title || body.startsWith(title)) return body || title;
+  if (!body) return title;
+  return `${title}\n\n${body}`;
+}
+
+function renderCommunityCaption(caption) {
+  const { preview, full, clipped } = clipCaption(caption, 4);
+  if (!full) return '';
+  if (!clipped) return `<p class="community-post-body">${escapeHtml(full)}</p>`;
+  return `<p class="community-post-body is-clipped" data-caption-toggle role="button" tabindex="0" aria-expanded="false"><span class="community-post-preview">${escapeHtml(preview)}<span class="community-post-dots"> …</span></span><span class="community-post-full">${escapeHtml(full)}</span></p>`;
+}
+
 function renderCommunityPost(post) {
   const saved = isCommunitySaved(post);
-  const media = post.image
-    ? `<img class="community-post-img" src="${escapeHtml(post.image)}" alt="" loading="lazy" decoding="async">`
-    : '';
+  const images = postImageList(post);
+  const videos = Array.isArray(post.videos) ? post.videos : [];
+  const sharedHtml = renderSharedPost(post.shared);
+  const caption = communityCaption(post);
+  const avatar = post.avatar
+    ? `<img class="fb-avatar" src="${escapeHtml(post.avatar)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+    : `<span class="fb-avatar fb-avatar--fallback" aria-hidden="true">${escapeHtml(communityAuthorInitials(post.author))}</span>`;
+  const when = formatPostWhen(post.when || post.time);
+  const hasMedia = images.length || videos.length || sharedHtml;
   return `
-    <article class="community-post community-post--${escapeHtml(post.type)}${post.image ? ' has-media' : ''}${saved ? ' is-saved' : ''}" data-community-type="${escapeHtml(post.type)}" data-community-id="${escapeHtml(post.id)}">
-      <div class="community-post-top">
-        <span class="community-tag community-tag--${escapeHtml(post.type)}">${escapeHtml(communityTypeLabel(post.type))}</span>
-        <div class="community-post-top-actions">
-          <span class="community-when">${escapeHtml(post.when)}</span>
-          <button
-            type="button"
-            class="community-post-save${saved ? ' is-saved' : ''}"
-            data-community-save="${escapeHtml(post.id)}"
-            aria-label="${saved ? 'Remove from saved' : 'Save update'}"
-            aria-pressed="${saved ? 'true' : 'false'}"
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="${saved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-          </button>
+    <article class="community-post fb-post community-post--${escapeHtml(post.type)}${hasMedia ? ' has-media' : ''}${saved ? ' is-saved' : ''}" data-community-type="${escapeHtml(post.type)}" data-community-id="${escapeHtml(post.id)}">
+      <header class="fb-head">
+        ${avatar}
+        <div class="fb-head-copy">
+          <div class="fb-name-row">
+            <span class="fb-name">${escapeHtml(post.author)}</span>
+            <span class="community-tag community-tag--${escapeHtml(post.type)}">${escapeHtml(communityTypeLabel(post.type))}</span>
+          </div>
+          <p class="fb-time">${escapeHtml(when)}${post.place ? ` · ${escapeHtml(post.place)}` : ''}</p>
         </div>
-      </div>
-      <h3 class="community-post-title">${escapeHtml(post.title)}</h3>
-      <p class="community-post-body">${escapeHtml(post.body)}</p>
-      ${media}
-      <p class="community-post-meta">
-        <span>${escapeHtml(post.author)}</span>
-        <span aria-hidden="true">·</span>
-        <span>${escapeHtml(post.place)}</span>
-      </p>
+        <button
+          type="button"
+          class="community-post-save${saved ? ' is-saved' : ''}"
+          data-community-save="${escapeHtml(post.id)}"
+          aria-label="${saved ? 'Remove from saved' : 'Save update'}"
+          aria-pressed="${saved ? 'true' : 'false'}"
+        >
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="${saved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        </button>
+      </header>
+      ${renderCommunityCaption(caption)}
+      ${renderPostGallery(images)}
+      ${videos.map(renderVideoCard).join('')}
+      ${sharedHtml}
+      ${renderPostStats(post)}
     </article>
   `;
 }
@@ -1082,7 +1154,8 @@ function renderCommunityPanel() {
           <header class="community-top">
             <div class="community-top-copy">
               <h1 class="community-title">Community</h1>
-              <p class="community-copy">Alerts, events, tips, and local jobs in Ormoc.</p>
+              <p class="community-copy">Ormoc News and Updates, plus local tips and jobs.</p>
+              <p class="community-fb-status" id="community-fb-status"></p>
             </div>
           </header>
 
@@ -1093,7 +1166,7 @@ function renderCommunityPanel() {
 
         <div class="community-feed" id="community-feed">
           <div class="community-section" data-community-section="feed">
-            ${COMMUNITY_POSTS.map(renderCommunityPost).join('')}
+            <p class="community-feed-empty">Loading OrmocNU posts…</p>
           </div>
 
           <div class="community-section community-section--jobs" data-community-section="jobs" hidden>
@@ -1487,7 +1560,7 @@ function renderTouristRail() {
             decoding="async"
           />
           <div class="tourist-rail-copy">
-            <p class="tourist-rail-title">Kitaa ang suroyanan bai!</p>
+            <p class="tourist-rail-title">Kitaa ang suroyanan!</p>
             <p class="tourist-rail-sub">11 local favorites around Ormoc</p>
           </div>
           <button type="button" class="tourist-rail-close" id="tourist-rail-close" aria-label="Close tourist spots">
@@ -2744,7 +2817,7 @@ export function mountDashboard(root = document) {
         if (title) title.textContent = 'Finding routes…';
         if (copy) copy.textContent = 'Comparing walk, run, bike, motor, and car.';
       } else {
-        if (title) title.textContent = 'Asa ka padong bai?';
+        if (title) title.textContent = 'Asa ka padong?';
         if (copy) copy.textContent = 'Pilia ang destinasyon aron itandi ang oras sa biyahe.';
       }
     }
@@ -3529,10 +3602,21 @@ export function mountDashboard(root = document) {
   const communityFilters = Array.from(shell.querySelectorAll('[data-community-filter]'));
   const communityFeedSection = shell.querySelector('[data-community-section="feed"]');
   const communityJobsSection = shell.querySelector('[data-community-section="jobs"]');
-  const communityPosts = Array.from(shell.querySelectorAll('.community-post'));
+  const communityFbStatus = shell.querySelector('#community-fb-status');
+  const liveCommunityPosts = [];
+  let communityFilterId = 'all';
+
+  function communityPostElements() {
+    return Array.from(shell.querySelectorAll('.community-post'));
+  }
+
+  function communityRecord(id) {
+    return liveCommunityPosts.find((item) => item.id === id);
+  }
 
   function setCommunityFilter(filterId) {
     const next = filterId || 'all';
+    communityFilterId = next;
     communityFilters.forEach((btn) => {
       const active = btn.getAttribute('data-community-filter') === next;
       btn.classList.toggle('is-active', active);
@@ -3543,7 +3627,7 @@ export function mountDashboard(root = document) {
     if (communityFeedSection) communityFeedSection.hidden = showJobs;
     if (communityJobsSection) communityJobsSection.hidden = !showJobs;
 
-    communityPosts.forEach((post) => {
+    communityPostElements().forEach((post) => {
       if (showJobs) {
         post.hidden = true;
         return;
@@ -3551,6 +3635,41 @@ export function mountDashboard(root = document) {
       const type = post.getAttribute('data-community-type');
       post.hidden = next !== 'all' && type !== next;
     });
+  }
+
+  function paintCommunityFeed() {
+    if (!communityFeedSection) return;
+    const liveHtml = liveCommunityPosts.map((post) => renderCommunityPost({
+      ...post,
+      when: formatPostWhen(post.time || post.when),
+    })).join('');
+    communityFeedSection.innerHTML = liveHtml || '<p class="community-feed-empty">No OrmocNU posts yet.</p>';
+    setCommunityFilter(communityFilterId);
+    syncCommunitySaveButtons();
+  }
+
+  async function loadOrmocNuPosts() {
+    if (communityFbStatus) communityFbStatus.textContent = 'Loading OrmocNU posts…';
+    try {
+      const response = await fetch('api/facebook-posts.php', { cache: 'no-store' });
+      const data = await response.json();
+      const posts = Array.isArray(data.posts) ? data.posts : [];
+      liveCommunityPosts.splice(0, liveCommunityPosts.length, ...posts);
+      paintCommunityFeed();
+      if (communityFbStatus) {
+        if (data.error && !posts.length) {
+          communityFbStatus.textContent = data.error;
+        } else if (data.fetchedAt) {
+          communityFbStatus.textContent = data.error
+            ? `OrmocNU · ${formatPostWhen(data.fetchedAt)} · ${data.error}`
+            : `OrmocNU · ${formatPostWhen(data.fetchedAt)}`;
+        } else if (!posts.length) {
+          communityFbStatus.textContent = 'No OrmocNU posts yet.';
+        }
+      }
+    } catch (_) {
+      if (communityFbStatus) communityFbStatus.textContent = 'Could not load OrmocNU posts.';
+    }
   }
 
   communityFilters.forEach((btn) => {
@@ -3584,7 +3703,7 @@ export function mountDashboard(root = document) {
 
   function syncCommunitySaveButtons() {
     shell.querySelectorAll('[data-community-save]').forEach((btn) => {
-      const post = COMMUNITY_POSTS.find((item) => item.id === btn.getAttribute('data-community-save'));
+      const post = communityRecord(btn.getAttribute('data-community-save'));
       if (!post) return;
       const saved = isCommunitySaved(post);
       btn.classList.toggle('is-saved', saved);
@@ -3608,16 +3727,62 @@ export function mountDashboard(root = document) {
     });
   }
 
-  shell.querySelectorAll('[data-community-save]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const post = COMMUNITY_POSTS.find((item) => item.id === btn.getAttribute('data-community-save'));
+  function toggleCommunityCaption(caption) {
+    if (!caption) return;
+    const open = caption.classList.toggle('is-open');
+    caption.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  shell.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-community-save]');
+    if (btn && shell.contains(btn)) {
+      const post = communityRecord(btn.getAttribute('data-community-save'));
       if (!post) return;
-      const saved = toggleSavedCommunity({ ...post, kind: 'post' });
+      const saved = toggleSavedCommunity({
+        ...post,
+        kind: 'post',
+        when: formatPostWhen(post.time || post.when),
+      });
       syncCommunitySaveButtons();
       refreshSavedLists();
       setStatus(saved ? 'Saved to Community' : 'Removed from saved', { type: 'success' });
-    });
+      return;
+    }
+    const play = event.target.closest('[data-video-play]');
+    if (play && shell.contains(play)) {
+      const src = play.getAttribute('data-video-src') || '';
+      const watch = play.getAttribute('data-video-watch') || '';
+      if (!src) return;
+      const node = document.createElement('video');
+      node.className = play.className;
+      node.controls = true;
+      node.autoplay = true;
+      node.playsInline = true;
+      node.setAttribute('playsinline', '');
+      node.poster = play.querySelector('img')?.getAttribute('src') || '';
+      node.src = src;
+      play.replaceWith(node);
+      node.addEventListener('error', () => {
+        if (watch) window.open(watch, '_blank', 'noopener,noreferrer');
+      }, { once: true });
+      const started = node.play();
+      if (started && typeof started.catch === 'function') started.catch(() => {});
+      return;
+    }
+    const caption = event.target.closest('[data-caption-toggle]');
+    if (!caption || !shell.contains(caption)) return;
+    toggleCommunityCaption(caption);
   });
+
+  shell.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const caption = event.target.closest('[data-caption-toggle]');
+    if (!caption || !shell.contains(caption)) return;
+    event.preventDefault();
+    toggleCommunityCaption(caption);
+  });
+
+  loadOrmocNuPosts();
 
   shell.querySelectorAll('[data-job-save]').forEach((btn) => {
     btn.addEventListener('click', () => {
