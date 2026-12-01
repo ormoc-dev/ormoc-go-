@@ -63,7 +63,7 @@ function isLocalHost(hostname) {
 }
 
 function envFileForHost() {
-  return isLocalHost(window.location.hostname) ? '.env' : '.env.production';
+  return isLocalHost(window.location.hostname) ? 'api/env.php' : '.env.production';
 }
 
 function parseEnv(text) {
@@ -76,6 +76,7 @@ function parseEnv(text) {
       const eq = trimmed.indexOf('=');
       if (eq < 1) return;
       const key = trimmed.slice(0, eq).trim();
+      if (key === 'APIFY_TOKEN') return;
       let value = trimmed.slice(eq + 1).trim();
       if (
         (value.startsWith('"') && value.endsWith('"'))

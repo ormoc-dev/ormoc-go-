@@ -1,0 +1,7 @@
+<Files ".env">
+  Require all denied
+</Files>
+
+<Files ".env.local">
+  Require all denied
+</Files>

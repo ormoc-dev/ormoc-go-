@@ -3651,7 +3651,9 @@ export function mountDashboard(root = document) {
   async function loadOrmocNuPosts() {
     if (communityFbStatus) communityFbStatus.textContent = 'Loading OrmocNU posts…';
     try {
-      const response = await fetch('api/facebook-posts.php', { cache: 'no-store' });
+      const host = window.location.hostname;
+      const local = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+      const response = await fetch(local ? 'api/facebook-posts.php' : 'api/facebook-posts', { cache: 'no-store' });
       const data = await response.json();
       const posts = Array.isArray(data.posts) ? data.posts : [];
       liveCommunityPosts.splice(0, liveCommunityPosts.length, ...posts);
