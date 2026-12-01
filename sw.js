@@ -236,6 +236,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('/.env')
     || url.pathname.endsWith('/.env.production')
     || url.pathname.includes('/api/facebook-posts')
+    || url.pathname.includes('/xampp/facebook-posts')
   ) {
     event.respondWith(fetch(req));
     return;

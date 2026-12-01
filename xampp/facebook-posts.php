@@ -1,14 +1,14 @@
 <?php
 /**
  * Local XAMPP launcher. The feed itself is api/facebook-posts.js.
- * Vercel calls that file directly and does not use this script.
+ * This file stays outside api/ so Vercel does not treat it as the same function.
  */
 declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-$script = __DIR__ . DIRECTORY_SEPARATOR . 'facebook-posts.js';
+$script = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'api' . DIRECTORY_SEPARATOR . 'facebook-posts.js';
 $candidates = array_filter([
     getenv('NODE') ?: '',
     'C:\\Program Files\\nodejs\\node.exe',
