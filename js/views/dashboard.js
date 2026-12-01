@@ -1986,6 +1986,9 @@ export function mountDashboard(root = document) {
     } else {
       stopRouteTracking();
     }
+    if (next === 'community') {
+      void loadOrmocNuPosts();
+    }
     if (next === 'saved') {
       refreshSavedLists?.();
     }
@@ -3864,8 +3867,6 @@ export function mountDashboard(root = document) {
     event.preventDefault();
     toggleCommunityCaption(caption);
   });
-
-  loadOrmocNuPosts();
 
   shell.querySelectorAll('[data-job-save]').forEach((btn) => {
     btn.addEventListener('click', () => {

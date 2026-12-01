@@ -9,6 +9,7 @@ const os = require('os');
 
 const PAGE_URL = 'https://www.facebook.com/OrmocNU/';
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
+const CACHE_MS = 15 * 60 * 1000;
 
 function readTokenFromFile(file) {
   if (!fs.existsSync(file)) return '';
@@ -156,7 +157,21 @@ function postVideos(item) {
     const video = videoFromMedia(entry);
     if (video) videos.push(video);
   });
+  if (videos.length) return videos;
+  const url = textOf(item.url);
+  const pageVideo = /facebook\.com\/(?:reel\/|watch\/|[^/?#]+\/videos\/)/.test(url);
+  if (pageVideo || item.isVideo) {
+    videos.push({ poster: '', src: '', url, duration: 0, width: 0, height: 0 });
+  }
   return videos;
+}
+
+function cacheIsFresh(cache, now = Date.now()) {
+  if (!cache || !Array.isArray(cache.posts) || !cache.posts.length) return false;
+  const first = cache.posts[0];
+  if (Number(cache.shape || 0) < 3 || !first || !Object.prototype.hasOwnProperty.call(first, 'images')) return false;
+  const fetched = Date.parse(cache.fetchedAt || '');
+  return Number.isFinite(fetched) && now - fetched < CACHE_MS;
 }
 
 function sharedCard(item) {
@@ -313,10 +328,10 @@ async function buildResponse({ refresh, remote }) {
     };
   }
 
-  if (!refresh && cache && Array.isArray(cache.posts) && cache.posts.length) {
+  if (!refresh && cache && Array.isArray(cache.posts) && cache.posts.length && rawFile) {
     const first = cache.posts[0];
-    const stale = Number(cache.shape || 0) < 3 || !first || !Object.prototype.hasOwnProperty.call(first, 'images');
-    if (stale && rawFile) {
+    const staleShape = Number(cache.shape || 0) < 3 || !first || !Object.prototype.hasOwnProperty.call(first, 'images');
+    if (staleShape) {
       const raw = readJson(rawFile);
       if (Array.isArray(raw)) {
         const rebuilt = payloadFromItems(raw, cache.fetchedAt || new Date().toISOString());
@@ -326,6 +341,9 @@ async function buildResponse({ refresh, remote }) {
         }
       }
     }
+  }
+
+  if (!refresh && cacheIsFresh(cache)) {
     return { status: 200, body: cache };
   }
 

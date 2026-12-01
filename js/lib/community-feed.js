@@ -4,7 +4,7 @@ const DB_NAME = 'ormocgo-community';
 const DB_VERSION = 1;
 const STORE = 'feed';
 const CACHE_KEY = 'ormocnu';
-const FRESH_MS = 30 * 60 * 1000;
+const FRESH_MS = 10 * 60 * 1000;
 const WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 
 function openDb() {
