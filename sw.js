@@ -36,6 +36,7 @@ const PRECACHE_SHELL = [
   './js/lib/saved.js',
   './js/lib/user-profile.js',
   './js/lib/emergency-contacts.js',
+  './js/lib/community-feed.js',
   './js/data/ormoc-slides.js',
   './js/data/ormoc-barangays.js',
   './js/data/ormoc-archive.js',

@@ -46,6 +46,7 @@ import {
   telHref,
   withDistance,
 } from '../lib/emergency-contacts.js';
+import { communityFeedIsFresh, readCommunityFeed, saveCommunityFeed } from '../lib/community-feed.js';
 
 const TABS = [
   { id: 'map', label: 'Map', icon: iconMap },
@@ -933,8 +934,10 @@ function postImageList(post) {
 function renderPostGallery(images) {
   if (!images.length) return '';
   const layout = images.length >= 6 ? 'many' : String(images.length);
-  const photos = images.map((src) => `
-    <img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+  const photos = images.map((src, index) => `
+    <button type="button" class="fb-photo" data-photo-open aria-label="View photo ${index + 1} of ${images.length}">
+      <img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+    </button>
   `).join('');
   return `<div class="fb-grid is-${layout}">${photos}</div>`;
 }
@@ -1155,7 +1158,6 @@ function renderCommunityPanel() {
             <div class="community-top-copy">
               <h1 class="community-title">Community</h1>
               <p class="community-copy">Ormoc News and Updates, plus local tips and jobs.</p>
-              <p class="community-fb-status" id="community-fb-status"></p>
             </div>
           </header>
 
@@ -3602,7 +3604,6 @@ export function mountDashboard(root = document) {
   const communityFilters = Array.from(shell.querySelectorAll('[data-community-filter]'));
   const communityFeedSection = shell.querySelector('[data-community-section="feed"]');
   const communityJobsSection = shell.querySelector('[data-community-section="jobs"]');
-  const communityFbStatus = shell.querySelector('#community-fb-status');
   const liveCommunityPosts = [];
   let communityFilterId = 'all';
 
@@ -3648,29 +3649,36 @@ export function mountDashboard(root = document) {
     syncCommunitySaveButtons();
   }
 
+  function applyCommunityPosts(posts) {
+    const next = Array.isArray(posts) ? posts : [];
+    const same = next.length === liveCommunityPosts.length
+      && next.every((post, index) => post?.id === liveCommunityPosts[index]?.id);
+    if (same && liveCommunityPosts.length) return;
+    liveCommunityPosts.splice(0, liveCommunityPosts.length, ...next);
+    paintCommunityFeed();
+  }
+
   async function loadOrmocNuPosts() {
-    if (communityFbStatus) communityFbStatus.textContent = 'Loading OrmocNU posts…';
+    const cached = await readCommunityFeed();
+    if (cached?.posts?.length) applyCommunityPosts(cached.posts);
+    if (communityFeedIsFresh(cached)) return;
+
     try {
       const host = window.location.hostname;
       const local = host === 'localhost' || host === '127.0.0.1' || host === '::1';
       const response = await fetch(local ? 'xampp/facebook-posts.php' : 'api/facebook-posts', { cache: 'no-store' });
       const data = await response.json();
       const posts = Array.isArray(data.posts) ? data.posts : [];
-      liveCommunityPosts.splice(0, liveCommunityPosts.length, ...posts);
-      paintCommunityFeed();
-      if (communityFbStatus) {
-        if (data.error && !posts.length) {
-          communityFbStatus.textContent = data.error;
-        } else if (data.fetchedAt) {
-          communityFbStatus.textContent = data.error
-            ? `OrmocNU · ${formatPostWhen(data.fetchedAt)} · ${data.error}`
-            : `OrmocNU · ${formatPostWhen(data.fetchedAt)}`;
-        } else if (!posts.length) {
-          communityFbStatus.textContent = 'No OrmocNU posts yet.';
-        }
+      if (posts.length) {
+        await saveCommunityFeed(data);
+        applyCommunityPosts(posts);
+      } else if (!liveCommunityPosts.length && data.error && communityFeedSection) {
+        communityFeedSection.innerHTML = `<p class="community-feed-empty">${escapeHtml(data.error)}</p>`;
       }
     } catch (_) {
-      if (communityFbStatus) communityFbStatus.textContent = 'Could not load OrmocNU posts.';
+      if (communityFeedSection && !liveCommunityPosts.length) {
+        communityFeedSection.innerHTML = '<p class="community-feed-empty">Could not load OrmocNU posts.</p>';
+      }
     }
   }
 
@@ -3735,6 +3743,70 @@ export function mountDashboard(root = document) {
     caption.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
+  let photoViewer = null;
+
+  function ensurePhotoViewer() {
+    let box = document.querySelector('.fb-lightbox');
+    if (box) return box;
+    box = document.createElement('div');
+    box.className = 'fb-lightbox';
+    box.hidden = true;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'Photo');
+    box.innerHTML = `
+      <button type="button" class="fb-lightbox-close" data-photo-close aria-label="Close photo">×</button>
+      <button type="button" class="fb-lightbox-nav fb-lightbox-prev" data-photo-step="-1" aria-label="Previous photo">‹</button>
+      <img class="fb-lightbox-img" alt="">
+      <button type="button" class="fb-lightbox-nav fb-lightbox-next" data-photo-step="1" aria-label="Next photo">›</button>
+    `;
+    document.body.appendChild(box);
+    box.addEventListener('click', (event) => {
+      if (event.target === box || event.target.closest('[data-photo-close]')) {
+        closePhotoViewer();
+        return;
+      }
+      const step = event.target.closest('[data-photo-step]');
+      if (!step || !photoViewer) return;
+      showPhoto(photoViewer.index + Number(step.getAttribute('data-photo-step')));
+    });
+    return box;
+  }
+
+  function showPhoto(index) {
+    if (!photoViewer) return;
+    const count = photoViewer.images.length;
+    if (!count) return;
+    photoViewer.index = (index + count) % count;
+    const img = photoViewer.box.querySelector('.fb-lightbox-img');
+    if (img) img.src = photoViewer.images[photoViewer.index];
+    photoViewer.box.querySelectorAll('[data-photo-step]').forEach((button) => {
+      button.hidden = count < 2;
+    });
+  }
+
+  function openPhotoViewer(images, index) {
+    const box = ensurePhotoViewer();
+    photoViewer = { images, index, box };
+    box.hidden = false;
+    showPhoto(index);
+  }
+
+  function closePhotoViewer() {
+    if (!photoViewer) return;
+    photoViewer.box.hidden = true;
+    const img = photoViewer.box.querySelector('.fb-lightbox-img');
+    if (img) img.removeAttribute('src');
+    photoViewer = null;
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (!photoViewer || photoViewer.box.hidden) return;
+    if (event.key === 'Escape') closePhotoViewer();
+    if (event.key === 'ArrowRight') showPhoto(photoViewer.index + 1);
+    if (event.key === 'ArrowLeft') showPhoto(photoViewer.index - 1);
+  });
+
   shell.addEventListener('click', (event) => {
     const btn = event.target.closest('[data-community-save]');
     if (btn && shell.contains(btn)) {
@@ -3748,6 +3820,15 @@ export function mountDashboard(root = document) {
       syncCommunitySaveButtons();
       refreshSavedLists();
       setStatus(saved ? 'Saved to Community' : 'Removed from saved', { type: 'success' });
+      return;
+    }
+    const photo = event.target.closest('[data-photo-open]');
+    if (photo && shell.contains(photo)) {
+      const grid = photo.closest('.fb-grid');
+      const buttons = grid ? [...grid.querySelectorAll('[data-photo-open]')] : [photo];
+      const images = buttons.map((item) => item.querySelector('img')?.getAttribute('src')).filter(Boolean);
+      if (!images.length) return;
+      openPhotoViewer(images, Math.max(0, buttons.indexOf(photo)));
       return;
     }
     const play = event.target.closest('[data-video-play]');
