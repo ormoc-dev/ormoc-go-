@@ -158,10 +158,10 @@ function isStaticAsset(url) {
   );
 }
 
-/** Cross-origin map tiles + MapLibre CDN — cache for offline map. */
+/** Cross-origin map tiles, MapLibre, and Supabase — cache for offline use. */
 function isMapOfflineAsset(url) {
   const host = url.hostname;
-  if (host.includes('jsdelivr.net') && url.pathname.includes('maplibre-gl')) return true;
+  if (host.includes('jsdelivr.net')) return true;
   if (host.includes('googleapis.com') || host.includes('gstatic.com')) return false;
   if (host.endsWith('google.com') && (url.pathname.includes('/vt/') || url.search.includes('lyrs='))) {
     return true;
@@ -250,8 +250,12 @@ self.addEventListener('fetch', (event) => {
       const cache = await caches.open(SHELL_CACHE);
       try {
         const fresh = await fetch(new Request(req, { cache: 'no-cache' }));
-        if (fresh && fresh.ok) cache.put(req, fresh.clone());
-        return fresh;
+        if (fresh && fresh.ok) {
+          cache.put(req, fresh.clone());
+          return fresh;
+        }
+        const cached = await cache.match(req);
+        return cached || fresh;
       } catch (_) {
         const cached = await cache.match(req);
         return cached || Response.error();
@@ -281,22 +285,26 @@ self.addEventListener('fetch', (event) => {
 
   // Navigations + other same-origin: network-first, cache fallback.
   event.respondWith((async () => {
+    const cache = await caches.open(SHELL_CACHE);
     try {
       const fresh = await fetch(req);
       if (fresh && fresh.ok) {
-        const cache = await caches.open(SHELL_CACHE);
         cache.put(req, fresh.clone());
+        if (req.mode === 'navigate') cache.put('./index.html', fresh.clone());
+        return fresh;
       }
-      return fresh;
     } catch (_) {
-      const cached = await caches.match(req);
-      if (cached) return cached;
-      if (req.mode === 'navigate') {
-        const shell = await caches.match('./index.html') || await caches.match('./');
-        if (shell) return shell;
-        return caches.match('./offline.html');
-      }
-      return Response.error();
+      /* fall through to the saved copy */
     }
+    const cached = await caches.match(req) || await caches.match(req, { ignoreSearch: true });
+    if (cached) return cached;
+    if (req.mode === 'navigate') {
+      const shell = await caches.match('./index.html')
+        || await caches.match('./index.html', { ignoreSearch: true })
+        || await caches.match('./');
+      if (shell) return shell;
+      return caches.match('./offline.html');
+    }
+    return Response.error();
   })());
 });

@@ -5,12 +5,15 @@ export function registerServiceWorker() {
 
   const env = getEnv();
   const version = encodeURIComponent(env.APP_VERSION || '0.1.0');
-
-  window.addEventListener('load', () => {
+  const register = () => {
     navigator.serviceWorker
       .register(`./sw.js?v=${version}`)
       .catch((err) => console.warn('[OrmocGo] SW register failed', err));
-  });
+  };
+
+  // boot() waits on env first, so `load` has often already fired.
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register);
 }
 
 export function applyPwaMeta() {

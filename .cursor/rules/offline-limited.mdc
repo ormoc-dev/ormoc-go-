@@ -1,0 +1,29 @@
+---
+description: OrmocGo must stay usable offline with limited features, using IndexedDB
+alwaysApply: true
+---
+
+# Offline, limited features
+
+OrmocGo must open and stay usable with no network. Offline is a limited mode, not a broken one. Do not replace the app with the "You're offline" page when a saved copy exists.
+
+## What works offline
+
+- Saved app shell (service worker): map, archive, emergency contacts, saved places and routes, welcome and tourist cards
+- Community posts already stored on the device
+- Profile already stored on the device
+
+## What needs a connection
+
+- A new Facebook scrape, live place search, turn-by-turn routing, and a first-time sign-in
+- Show the small offline banner for these. Keep the saved screens on screen.
+
+## Where data lives
+
+Read the local copy first, paint it immediately, then refresh in the background only when online.
+
+- IndexedDB: `ormocgo-community` (feed), `ormocgo-emergency` (contacts), `ormocgo-profile` (profile)
+- localStorage: saved places, routes, and community stars, plus the public env cache
+- Service worker: app shell, map tiles, and the Supabase browser library
+
+New data the user must still see offline goes in IndexedDB, following `js/lib/community-feed.js`. Do not require a network call before the screen can render. If a request fails, keep the stored copy and do not wipe it.
