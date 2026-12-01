@@ -243,12 +243,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // JS and CSS: network-first so an update is not stuck behind an old shell.
+  // JS and CSS: network-first, and revalidate so a changed file is not stuck
+  // in the browser's HTTP cache (module scripts often report a cache hit).
   if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL_CACHE);
       try {
-        const fresh = await fetch(req);
+        const fresh = await fetch(new Request(req, { cache: 'no-cache' }));
         if (fresh && fresh.ok) cache.put(req, fresh.clone());
         return fresh;
       } catch (_) {

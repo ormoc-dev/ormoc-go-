@@ -1039,7 +1039,7 @@ export function createOrmocMap(container, { locate = true, mapType = 'streets' }
       closePopup();
       popup = new maplibregl.Popup({
         offset: 18,
-        maxWidth: '280px',
+        maxWidth: '210px',
         className: 'ormoc-map-popup',
         closeButton: true,
         closeOnClick: true,
@@ -1053,9 +1053,7 @@ export function createOrmocMap(container, { locate = true, mapType = 'streets' }
             </div>
             ${phoneHtml}
             <div class="place-iw-actions">
-              <button type="button" class="place-iw-route-btn" data-route-to>
-                Route here
-              </button>
+              <button type="button" class="place-iw-route-btn" data-route-to>Route</button>
               ${embedUrl ? `
                 <button
                   type="button"
@@ -1063,10 +1061,8 @@ export function createOrmocMap(container, { locate = true, mapType = 'streets' }
                   data-open-streetview
                   data-streetview-url="${escapeHtml(embedUrl)}"
                   data-streetview-title="${title}"
-                >
-                  Open Street View
-                </button>
-              ` : '<div class="place-iw-street-empty">No Street View nearby</div>'}
+                >Street</button>
+              ` : '<div class="place-iw-street-empty">No Street View</div>'}
             </div>
           </div>
         `)
